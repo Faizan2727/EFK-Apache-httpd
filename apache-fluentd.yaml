@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: apache-fluentd
+  labels:
+    app: apache
+spec:
+  serviceAccountName: fluentd
+  containers:
+  - name: apache
+    image: httpd:2.4
+    ports:
+    - containerPort: 80
+    volumeMounts:
+    - name: apache-logs
+      mountPath: /var/log/apache2
+    - name: apache-logging
+      mountPath: /usr/local/apache2/conf/logging.conf
+      subPath: logging.conf
+    command: ["httpd-foreground", "-DFOREGROUND", "-C", "Include conf/logging.conf"]
+  - name: fluentd
+    image: fluent/fluentd-kubernetes-daemonset:v1-debian-elasticsearch
+    env:
+      - name: FLUENT_ELASTICSEARCH_HOST
+        value: "elasticsearch"   # change to your ES service
+      - name: FLUENT_ELASTICSEARCH_PORT
+        value: "9200"
+    volumeMounts:
+    - name: apache-logs
+      mountPath: /var/log/apache2
+    - name: fluentd-config
+      mountPath: /fluentd/etc/fluent.conf
+      subPath: apache.conf
+
+  volumes:
+  - name: apache-logs
+    emptyDir: {}
+  - name: fluentd-config
+    configMap:
+      name: fluentd-apache-config
+  - name: apache-logging
+    configMap:
+      name: apache-logging
+
